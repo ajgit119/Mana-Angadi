@@ -32,5 +32,6 @@ export const deleteCartService = async (id) => {
 // GET CART BY USER
 export const getCartByUserService = async (userId) => {
   return Cart.findOne({ user_id: userId })
-    .populate("vendor_outlet_id");
+    .populate("vendor_outlet_id")
+     .populate("user_id");
 };

@@ -15,6 +15,7 @@ import paymentMethodRoutes from "./routes/paymentMethod.routes.js";
 import paymentRoutes from "./routes/payment.routes.js";
 import categoryRoutes from "./routes/category.routes.js";
 import subcategoryRoutes from "./routes/subcategory.routes.js";
+import productRoutes from "./routes/product.routes.js";
 
 const app = express();
 
@@ -39,6 +40,7 @@ app.use("/api/payment-methods", paymentMethodRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api/categories",categoryRoutes);
 app.use("/api/subcategories",subcategoryRoutes);
+app.use("/api/products", productRoutes);
 
 app.get("/", (req, res) => {
   res.send("MANA ANGADI Backend Running ✅");
