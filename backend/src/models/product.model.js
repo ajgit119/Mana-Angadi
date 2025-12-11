@@ -17,7 +17,7 @@ const ProductSchema = new mongoose.Schema(
 
     subcategory_id: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "SubCategory",
+      ref: "Subcategory",
       default: null,
     },
 
@@ -42,7 +42,7 @@ const ProductSchema = new mongoose.Schema(
 
     approved_by: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "Admin",
+      ref: "User", // ✔ SUPER ADMIN / ADMIN ARE USERS
       default: null,
     },
 

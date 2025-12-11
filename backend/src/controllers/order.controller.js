@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { logOrderStatus } from "../utils/logOrderStatus.js";
 import {
   createOrderService,
   getAllOrdersService,
@@ -77,17 +78,37 @@ export const updateOrder = async (req, res) => {
 
     if (!validateObjectId(id, "Order ID", res)) return;
 
-    const order = await updateOrderService(id, req.body);
+    // 1️⃣ Fetch existing order (to compare statuses)
+    const existingOrder = await getOrderByIdService(id);
 
-    if (!order) {
+    if (!existingOrder) {
       return res.status(404).json({ success: false, message: "Order not found" });
+    }
+
+    const oldStatus = existingOrder.status;
+    const newStatus = req.body.status;
+    const notes = req.body.notes || null;
+
+    // 2️⃣ Update the order
+    const updatedOrder = await updateOrderService(id, req.body);
+
+    // 3️⃣ Log status change only if NEW status is different
+    if (newStatus && newStatus !== oldStatus) {
+      await logOrderStatus({
+        order_id: id,
+        old_status: oldStatus,
+        new_status: newStatus,
+        changed_by_user_id: req.user?._id || null, // requires auth
+        notes: notes || `Status changed from ${oldStatus} to ${newStatus}`
+      });
     }
 
     res.json({
       success: true,
       message: "Order updated successfully",
-      order,
+      order: updatedOrder,
     });
+
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });
   }

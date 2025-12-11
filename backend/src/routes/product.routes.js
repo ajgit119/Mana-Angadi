@@ -1,7 +1,7 @@
 // routes/product.routes.js
 import { Router } from "express";
 import ProductController from "../controllers/product.controller.js";
-import { uploadTo } from "../middlewares/upload.js;";
+import { uploadTo } from "../middlewares/upload.js";
 
 const router = Router();
 

@@ -16,6 +16,15 @@ import paymentRoutes from "./routes/payment.routes.js";
 import categoryRoutes from "./routes/category.routes.js";
 import subcategoryRoutes from "./routes/subcategory.routes.js";
 import productRoutes from "./routes/product.routes.js";
+import productVariantRoutes from "./routes/productVariant.routes.js";
+import inventoryRoutes from "./routes/inventory.routes.js";
+import cartitemRoutes from "./routes/cartItem.routes.js";
+import orderItemRoutes from "./routes/orderItem.routes.js";
+import orderStatusHistoryRoutes from "./routes/orderStatusHistory.routes.js";
+import refundRoutes from "./routes/refund.routes.js";
+import couponRoutes from "./routes/coupon.routes.js";
+import couponRedemptionRoutes from "./routes/couponRedemption.routes.js";
+import deliveryPartnerRoutes from "./routes/deliveryPartner.routes.js";
 
 const app = express();
 
@@ -23,7 +32,6 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cors());
 app.use(helmet());
-
 
 app.use("/api/users", userRoutes);
 app.use("/uploads", express.static("uploads"));
@@ -38,9 +46,18 @@ app.use("/api/vendor-outlets", vendorOutletRoutes);
 app.use("/api/carts", cartRoutes);
 app.use("/api/payment-methods", paymentMethodRoutes);
 app.use("/api/payments", paymentRoutes);
-app.use("/api/categories",categoryRoutes);
-app.use("/api/subcategories",subcategoryRoutes);
+app.use("/api/categories", categoryRoutes);
+app.use("/api/subcategories", subcategoryRoutes);
 app.use("/api/products", productRoutes);
+app.use("/api/product-variants", productVariantRoutes);
+app.use("/api/inventory", inventoryRoutes);
+app.use("/api/cart-items", cartitemRoutes); // Added cart-items route
+app.use("/api/order-items", orderItemRoutes); // Added order-items route
+app.use("/api/order-status-history", orderStatusHistoryRoutes);
+app.use("/api/refunds", refundRoutes);
+app.use("/api/coupons", couponRoutes);
+app.use("/api/coupon-redemptions", couponRedemptionRoutes);
+app.use("/api/delivery-partners", deliveryPartnerRoutes);
 
 app.get("/", (req, res) => {
   res.send("MANA ANGADI Backend Running ✅");
