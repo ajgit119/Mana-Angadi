@@ -25,6 +25,12 @@ import refundRoutes from "./routes/refund.routes.js";
 import couponRoutes from "./routes/coupon.routes.js";
 import couponRedemptionRoutes from "./routes/couponRedemption.routes.js";
 import deliveryPartnerRoutes from "./routes/deliveryPartner.routes.js";
+import deliveryAssignmentRoutes from "./routes/deliveryAssignment.routes.js";
+import deliveryEventRoutes from "./routes/deliveryEvent.routes.js";
+import reviewRoutes from "./routes/review.routes.js";
+import deliveryTrackingRoutes from "./routes/deliveryTracking.routes.js";
+import reviewMediaRoutes from "./routes/reviewMedia.routes.js";
+import favaoriteRoutes from "./routes/favorite.routes.js";
 
 const app = express();
 
@@ -58,6 +64,12 @@ app.use("/api/refunds", refundRoutes);
 app.use("/api/coupons", couponRoutes);
 app.use("/api/coupon-redemptions", couponRedemptionRoutes);
 app.use("/api/delivery-partners", deliveryPartnerRoutes);
+app.use("/api/delivery-assignments", deliveryAssignmentRoutes);
+app.use("/api/delivery-events", deliveryEventRoutes);
+app.use("/api/reviews", reviewRoutes);
+app.use("/api/delivery-trackings", deliveryTrackingRoutes);
+app.use("/api/review-media", reviewMediaRoutes);
+app.use("/api/favorites", favaoriteRoutes);
 
 app.get("/", (req, res) => {
   res.send("MANA ANGADI Backend Running ✅");

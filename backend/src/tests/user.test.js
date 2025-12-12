@@ -1,7 +1,9 @@
 // src/tests/user.test.js
-
+import { jest } from "@jest/globals";
 import dotenv from "dotenv";
-dotenv.config(); // load .env (or .env.test if you configure it)
+import { connectTestDB, closeTestDB, clearDB } from "./config/db.js";
+
+dotenv.config({ path: ".env.test", override: true });
 
 import request from "supertest";
 import mongoose from "mongoose";
@@ -12,6 +14,17 @@ import app from "../app.js";
 import User from "../models/User.js";
 import Role from "../models/Role.js";
 import otpStore from "../utils/otpStore.js";
+import { Address } from "../models/address.model.js";
+import CouponRedemption from "../models/couponRedemption.model.js";
+import Favorite from "../models/favorite.model.js";
+import Order from "../models/order.model.js";
+import OrderStatusHistory from "../models/orderStatusHistory.model.js";
+import PaymentMethod from "../models/paymentMethod.model.js";
+import Product from "../models/product.model.js";
+import Review from "../models/review.model.js";
+import Vendor from "../models/vendor.model.js";
+import DeliveryPartner from "../models/deliveryPartner.model.js";
+import Cart from "../models/cart.model.js";
 
 let customerRole, adminRole, vendorRole, superAdminRole;
 
@@ -25,21 +38,16 @@ let vendorId;
 
 describe("🚀 ENTERPRISE USER MODULE – FULL E2E (ONE FILE)", () => {
   beforeAll(async () => {
-    const MONGO_URI =
-      process.env.MONGO_URI_TEST ||
-      process.env.MONGO_URI ||
-      "mongodb://127.0.0.1:27017/mana-angadi-test";
-
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    // Connect to in-memory test DB
+    await connectTestDB();
+    await clearDB();
+    otpStore.clear();
+    // Ensure JWT secret exists only once
     if (!process.env.JWT_SECRET) {
       process.env.JWT_SECRET = "testsecret123";
     }
     const JWT_SECRET = process.env.JWT_SECRET;
-
-    await mongoose.connect(MONGO_URI);
-
-    await User.deleteMany({});
-    await Role.deleteMany({});
-    otpStore.clear();
 
     // 🌱 Create roles
     customerRole = await Role.create({ name: "customer" });
@@ -112,11 +120,7 @@ describe("🚀 ENTERPRISE USER MODULE – FULL E2E (ONE FILE)", () => {
       .field("phone", "7778889999")
       .field("password", "123456")
       .field("roleId", customerRole._id.toString())
-      .attach(
-        "profileImage",
-        Buffer.from("fake image content"),
-        "avatar.png"
-      );
+      .attach("profileImage", Buffer.from("fake image content"), "avatar.png");
 
     expect(res.statusCode).toBe(201);
     expect(res.body.success).toBe(true);
@@ -205,12 +209,10 @@ describe("🚀 ENTERPRISE USER MODULE – FULL E2E (ONE FILE)", () => {
     const record = otpStore.get("customer@test.com");
     expect(record).toBeTruthy();
 
-    const res = await request(app)
-      .post("/api/users/verify-otp")
-      .send({
-        email: "customer@test.com",
-        otp: record.otp,
-      });
+    const res = await request(app).post("/api/users/verify-otp").send({
+      email: "customer@test.com",
+      otp: record.otp,
+    });
 
     expect(res.statusCode).toBe(200);
     expect(res.body.success).toBe(true);
@@ -220,12 +222,10 @@ describe("🚀 ENTERPRISE USER MODULE – FULL E2E (ONE FILE)", () => {
   });
 
   test("verify OTP fails when no record in otpStore", async () => {
-    const res = await request(app)
-      .post("/api/users/verify-otp")
-      .send({
-        email: "no-otp@test.com",
-        otp: "1234",
-      });
+    const res = await request(app).post("/api/users/verify-otp").send({
+      email: "no-otp@test.com",
+      otp: "1234",
+    });
 
     expect(res.statusCode).toBe(200);
     expect(res.body.success).toBe(false);
@@ -249,12 +249,10 @@ describe("🚀 ENTERPRISE USER MODULE – FULL E2E (ONE FILE)", () => {
     const record = otpStore.get(email);
     expect(record).toBeTruthy();
 
-    const res = await request(app)
-      .post("/api/users/verify-otp")
-      .send({
-        email,
-        otp: "0000", // wrong
-      });
+    const res = await request(app).post("/api/users/verify-otp").send({
+      email,
+      otp: "0000", // wrong
+    });
 
     expect(res.statusCode).toBe(200);
     expect(res.body.success).toBe(false);
@@ -265,12 +263,10 @@ describe("🚀 ENTERPRISE USER MODULE – FULL E2E (ONE FILE)", () => {
   // 3) LOGIN
   // =====================================================
   test("customer can login successfully", async () => {
-    const res = await request(app)
-      .post("/api/users/login")
-      .send({
-        email: "customer@test.com",
-        password: "123456",
-      });
+    const res = await request(app).post("/api/users/login").send({
+      email: "customer@test.com",
+      password: "123456",
+    });
 
     expect(res.statusCode).toBe(200);
     expect(res.body.success).toBe(true);
@@ -279,24 +275,20 @@ describe("🚀 ENTERPRISE USER MODULE – FULL E2E (ONE FILE)", () => {
   });
 
   test("login fails with wrong password", async () => {
-    const res = await request(app)
-      .post("/api/users/login")
-      .send({
-        email: "customer@test.com",
-        password: "wrongpass",
-      });
+    const res = await request(app).post("/api/users/login").send({
+      email: "customer@test.com",
+      password: "wrongpass",
+    });
 
     expect(res.statusCode).toBe(401);
     expect(res.body.message).toMatch(/Invalid email or password/i);
   });
 
   test("login fails with non-existing email", async () => {
-    const res = await request(app)
-      .post("/api/users/login")
-      .send({
-        email: "doesnotexist@test.com",
-        password: "123456",
-      });
+    const res = await request(app).post("/api/users/login").send({
+      email: "doesnotexist@test.com",
+      password: "123456",
+    });
 
     expect(res.statusCode).toBe(401);
     expect(res.body.message).toMatch(/Invalid email or password/i);
@@ -312,12 +304,10 @@ describe("🚀 ENTERPRISE USER MODULE – FULL E2E (ONE FILE)", () => {
     });
     expect(resReg.statusCode).toBe(201);
 
-    const resLogin = await request(app)
-      .post("/api/users/login")
-      .send({
-        email: "inactive@test.com",
-        password: "123456",
-      });
+    const resLogin = await request(app).post("/api/users/login").send({
+      email: "inactive@test.com",
+      password: "123456",
+    });
 
     expect(resLogin.statusCode).toBe(401);
     expect(resLogin.body.message).toMatch(/inactive/i);
@@ -444,11 +434,7 @@ describe("🚀 ENTERPRISE USER MODULE – FULL E2E (ONE FILE)", () => {
       .put(`/api/users/update/${customerId}`)
       .set("Authorization", `Bearer ${superAdminToken}`)
       .field("name", "Customer With Image")
-      .attach(
-        "profileImage",
-        Buffer.from("new fake image"),
-        "new-avatar.png"
-      );
+      .attach("profileImage", Buffer.from("new fake image"), "new-avatar.png");
 
     expect(res.statusCode).toBe(200);
     expect(res.body.success).toBe(true);
@@ -478,7 +464,76 @@ describe("🚀 ENTERPRISE USER MODULE – FULL E2E (ONE FILE)", () => {
   // =====================================================
   // 7) DELETE USER – super-admin only
   // =====================================================
-  test("super-admin can delete vendor user", async () => {
+  // test("super-admin can delete vendor user", async () => {
+  //   const res = await request(app)
+  //     .delete(`/api/users/delete/${vendorId}`)
+  //     .set("Authorization",`Bearer ${superAdminToken}`);
+
+  //   expect(res.statusCode).toBe(200);
+  //   expect(res.body.success).toBe(true);
+
+  //   const deleted = await User.findById(vendorId);
+  //   expect(deleted).toBeNull();
+  // });
+
+  // test("delete non-existing user returns 400", async () => {
+  //   const randomId = new mongoose.Types.ObjectId().toString();
+  //   const res = await request(app)
+  //     .delete(`/api/users/delete/${randomId}`)
+  //     .set("Authorization", `Bearer ${superAdminToken}`);
+
+  //   expect(res.statusCode).toBe(400);
+  //   expect(res.body.message).toMatch(/User not found/i);
+  // });
+
+  // =====================================================
+  // 7) DELETE USER – depends on reference constraints
+  // =====================================================
+
+  test("delete fails when user has ANY references", async () => {
+    // Create a fake address referencing vendorId
+    await Address.create({
+      street: "Test Street",
+      houseNo: "123",
+      city: "Test City",
+      state: "Test State",
+      pincode: "123456",
+      userId: vendorId, // match your schema field
+    });
+    const res = await request(app)
+      .delete(`/api/users/delete/${vendorId}`)
+      .set("Authorization", `Bearer ${superAdminToken}`);
+
+    expect(res.statusCode).toBe(400);
+    expect(res.body.message).toMatch(/Cannot delete user/i);
+    expect(res.body.message).toMatch(/addresses/i);
+  });
+
+  test("delete fails if vendor profile exists", async () => {
+    // Vendor profile is already created in beforeAll (vendorUser)
+    const res = await request(app)
+      .delete(`/api/users/delete/${vendorId}`)
+      .set("Authorization", `Bearer ${superAdminToken}`);
+
+    // Should still fail because Vendor.findOne({ user_id }) returns true
+    expect(res.statusCode).toBe(400);
+    expect(res.body.message).toMatch(/vendor profile/i);
+  });
+
+  test("delete succeeds ONLY after ALL references removed", async () => {
+    // Cleanup all references
+    await Address.deleteMany({ user_id: vendorId });
+    await CouponRedemption.deleteMany({ user_id: vendorId });
+    await Favorite.deleteMany({ user_id: vendorId });
+    await Order.deleteMany({ user_id: vendorId });
+    await OrderStatusHistory.deleteMany({ changed_by_user_id: vendorId });
+    await PaymentMethod.deleteMany({ user_id: vendorId });
+    await Product.deleteMany({ approved_by: vendorId });
+    await Review.deleteMany({ user_id: vendorId });
+    await Vendor.deleteMany({ user_id: vendorId });
+    await DeliveryPartner.deleteMany({ user_id: vendorId });
+    await Cart.deleteMany({ user_id: vendorId });
+
     const res = await request(app)
       .delete(`/api/users/delete/${vendorId}`)
       .set("Authorization", `Bearer ${superAdminToken}`);
@@ -492,6 +547,7 @@ describe("🚀 ENTERPRISE USER MODULE – FULL E2E (ONE FILE)", () => {
 
   test("delete non-existing user returns 400", async () => {
     const randomId = new mongoose.Types.ObjectId().toString();
+
     const res = await request(app)
       .delete(`/api/users/delete/${randomId}`)
       .set("Authorization", `Bearer ${superAdminToken}`);

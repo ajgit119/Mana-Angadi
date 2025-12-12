@@ -7,91 +7,9 @@ import Role from "../models/Role.js";
 import { sendOTPEmail,sendForgetPasswordEmail } from "../utils/sendOtpEmail.js";
 import otpStore from "../utils/otpStore.js";
 
+
 // Generate 4-digit OTP
 const generateOTP = () => Math.floor(1000 + Math.random() * 9000).toString();
-
-// export const registerUserService = async (data) => {
-//   const { name, email, phone, password, roleId, profileImage } = data;
-
-//   // 1. Validate
-//   if (!name || !email || !phone || !password || !roleId) {
-//     throw new Error("All required fields including roleId must be provided");
-//   }
-
-//   // 2. Find role
-//   const roleDoc = await Role.findById(roleId);
-//   if (!roleDoc) throw new Error("Invalid roleId");
-
-//   const roleName = roleDoc.name.toLowerCase().trim();
-
-//   if (["admin", "employee", "super-admin", "vendor"].includes(roleName)) {
-//     throw new Error("Admin & Employee cannot self-register");
-//   }
-
-//   // 3. Check duplicate
-//   const existingUser = await User.findOne({ $or: [{ email }, { phone }] });
-//   if (existingUser) {
-//     if (existingUser.email === email) throw new Error("Email already exists");
-//     if (existingUser.phone === phone) throw new Error("Phone already exists");
-//   }
-
-//   // 4. Hash password
-//   const hashedPassword = await argon2.hash(password);
-
-//   let otp = null;
-//   let isVerified = true;
-//   let isActive = true;
-
-//   // 5. Customer user → generate OTP
-//   if (roleName === "customer") {
-//     otp = generateOTP();
-//     isActive = false;
-
-//     // ✔ Store OTP in shared memory store
-//     otpStore.set(email, {
-//       otp,
-//       expiresAt: Date.now() + 2 * 60 * 1000, // 2 min expiry
-//     });
-
-//     // Auto-delete
-//     setTimeout(() => otpStore.delete(email), 2 * 60 * 1000);
-//   }
-
-//   // 6. Save user
-//   const newUser = await User.create({
-//     name,
-//     email,
-//     phone,
-//     password: hashedPassword,
-//     profileImage: profileImage || null,
-//     roleId: roleDoc._id,
-//     otp,
-//     isVerified,
-//     isActive,
-//   });
-
-//   // 7. Send OTP
-//   if (otp) {
-//     await sendOTPEmail(newUser.email, otp);
-//   }
-
-//   return {
-//     success: true,
-//     user: {
-//       id: newUser._id,
-//       name: newUser.name,
-//       email: newUser.email,
-//       phone: newUser.phone,
-//       role: roleDoc.name,
-//       profileImage: newUser.profileImage,
-//     },
-//     role: roleDoc.name,
-//     message:
-//       roleName === "customer"
-//         ? "OTP sent to your email. Please verify your account."
-//         : "User registered successfully",
-//   };
-// };
 
 export const registerUserService = async (data, creator = null) => {
   const { name, email, phone, password, roleId, profileImage } = data;
@@ -347,38 +265,74 @@ export const updateUserService = async (id, data, newImagePath = null) => {
 //   ).select("-password");
 // };
 
-// ✅ DELETE USER (ADMIN – HARD DELETE, USE WITH CARE)
-// export const deleteUserService = async (id) => {
-//   const user = await User.findById(id);
-//   if (!user) {
-//     throw new Error("User not found");
-//   }
-
-//   // ✅ Delete profile image if exists
-//   if (user.profileImage) {
-//     const imagePath = path.join(process.cwd(), user.profileImage);
-
-//     if (fs.existsSync(imagePath)) {
-//       fs.unlinkSync(imagePath); // ✅ remove image from disk
-//     }
-//   }
-
-//   await user.deleteOne();
-//   return true;
-// };
 export const deleteUserService = async (id) => {
+
   const user = await User.findById(id);
   if (!user) throw new Error("User not found");
 
+  // ---------------------------------------------
+  // 🔥 CHECK ALL REFERENCES WHERE USER IS USED
+  // ---------------------------------------------
+
+  const checks = [];
+
+  const addrCount = await Address.countDocuments({ user_id: id });
+  if (addrCount > 0) checks.push(`addresses (${addrCount})`);
+
+  const couponCount = await CouponRedemption.countDocuments({ user_id: id });
+  if (couponCount > 0) checks.push(`coupon redemptions (${couponCount})`);
+
+  const favCount = await Favorite.countDocuments({ user_id: id });
+  if (favCount > 0) checks.push(`favorites (${favCount})`);
+
+  const orderCount = await Order.countDocuments({ user_id: id });
+  if (orderCount > 0) checks.push(`orders (${orderCount})`);
+
+  const historyCount = await OrderStatusHistory.countDocuments({ changed_by_user_id: id });
+  if (historyCount > 0) checks.push(`order status history (${historyCount})`);
+
+  const paymentCount = await PaymentMethod.countDocuments({ user_id: id });
+  if (paymentCount > 0) checks.push(`payment methods (${paymentCount})`);
+
+  const productCount = await Product.countDocuments({ approved_by: id }); 
+  if (productCount > 0) checks.push(`products approved (${productCount})`);
+
+  const reviewCount = await Review.countDocuments({ user_id: id });
+  if (reviewCount > 0) checks.push(`reviews (${reviewCount})`);
+
+  const vendor = await Vendor.findOne({ user_id: id });
+  if (vendor) checks.push(`vendor profile`);
+
+  const dp = await DeliveryPartner.findOne({ user_id: id });
+  if (dp) checks.push(`delivery partner profile`);
+
+  const cartCount = await Cart.countDocuments({ user_id: id });
+  if (cartCount > 0) checks.push(`carts (${cartCount})`);
+
+  // ---------------------------------------------
+  // ❌ If user is referenced anywhere → BLOCK DELETE
+  // ---------------------------------------------
+  if (checks.length > 0) {
+    throw new Error(
+      `Cannot delete user — referenced in: ${checks.join(", ")}`
+    );
+  }
+
+  // ---------------------------------------------
+  // 🧹 Delete profile image if exists
+  // ---------------------------------------------
   if (user.profileImage) {
     const imgPath = path.join(process.cwd(), user.profileImage);
     if (fs.existsSync(imgPath)) fs.unlinkSync(imgPath);
   }
 
+  // ---------------------------------------------
+  // 🗑️ Delete the user
+  // ---------------------------------------------
   await user.deleteOne();
+
   return user;
 };
-
 // ✅ CHANGE PASSWORD 
 export const changePasswordService = async (email, newPassword) => {
   try{// 1. Find user

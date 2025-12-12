@@ -19,7 +19,7 @@ class SubcategoryService {
     return await Subcategory.find({ category_id });
   }
 
-   // ⭐ UPDATED UPDATE METHOD (same style as user update)
+  // ⭐ UPDATED UPDATE METHOD (same style as user update)
   async update(id, data, newImagePath = null) {
     const sub = await Subcategory.findById(id);
     if (!sub) throw new Error("Subcategory not found");
@@ -38,16 +38,41 @@ class SubcategoryService {
     return sub;
   }
 
-  // ⭐ Delete + remove image
+  //   // ⭐ Delete + remove image
+  //   async delete(id) {
+  //     const sub = await Subcategory.findById(id);
+  //     if (!sub) throw new Error("Subcategory not found");
+
+  //     if (sub.image_url) {
+  //       const imgPath = path.join(process.cwd(), sub.image_url);
+  //       if (fs.existsSync(imgPath)) fs.unlinkSync(imgPath);
+  //     }
+
+  //     return await Subcategory.findByIdAndDelete(id);
+  //   }
+  // }
+  // ⭐ Delete only if NOT referenced anywhere
   async delete(id) {
+    // 1️⃣ Find the subcategory
     const sub = await Subcategory.findById(id);
     if (!sub) throw new Error("Subcategory not found");
 
+    // 2️⃣ Check reference usage in Products
+    const productCount = await Product.countDocuments({ subcategory_id: id });
+
+    if (productCount > 0) {
+      throw new Error(
+        `Cannot delete subcategory — it is linked to ${productCount} products`
+      );
+    }
+
+    // 3️⃣ Delete image if exists
     if (sub.image_url) {
       const imgPath = path.join(process.cwd(), sub.image_url);
       if (fs.existsSync(imgPath)) fs.unlinkSync(imgPath);
     }
 
+    // 4️⃣ Delete the record
     return await Subcategory.findByIdAndDelete(id);
   }
 }
