@@ -1,5 +1,8 @@
 import Category from "../models/category.model.js";
-import fs from "fs";
+import Product from "../models/product.model.js"; // 🔒 for delete protection
+import Subcategory from "../models/subcategory.model.js";
+import { AppError } from "../utils/AppError.js";
+import * as fs from "fs";
 import path from "path";
 
 class CategoryService {
@@ -36,27 +39,55 @@ class CategoryService {
     return category;
   }
 
-  // // ⭐ DELETE method that removes image too
-  // async delete(id) {
-  //   const category = await Category.findById(id);
-  //   if (!category) throw new Error("Category not found");
-
-  //   if (category.image_url) {
-  //     const imgPath = path.join(process.cwd(), category.image_url);
-  //     if (fs.existsSync(imgPath)) fs.unlinkSync(imgPath);
-  //   }
-
-  //   return await Category.findByIdAndDelete(id);
-  // }
-
    // ⭐ DELETE method with reference protection + image removal
-  async delete(id) {
-    // 1️⃣ Find category
-    const category = await Category.findById(id);
-    if (!category) throw new Error("Category not found");
+//   async delete(id) {
+//     const category = await Category.findById(id);
+//     if (!category) {
+//       throw new Error("Category not found");
+//     }
 
-    // 2️⃣ Check if subcategories exist
-    const subCount = await Subcategory.countDocuments({ category_id: id });
+//     // 1️⃣ BLOCK IF SUBCATEGORIES EXIST
+//     const subCount = await Subcategory.countDocuments({
+//       category: id, // IMPORTANT: match subcategory schema
+//     });
+
+//     if (subCount > 0) {
+//       throw new Error(
+//         `Cannot delete category — it has ${subCount} subcategories`
+//       );
+//     }
+
+//     // 2️⃣ BLOCK IF PRODUCTS EXIST
+//     const productCount = await Product.countDocuments({
+//       category: id, // IMPORTANT: match product schema
+//     });
+
+//     if (productCount > 0) {
+//       throw new Error(
+//         `Cannot delete category — it is used by ${productCount} products`
+//       );
+//     }
+
+//     // 3️⃣ IMAGE CLEANUP (SAFE)
+//     if (category.image_url) {
+//       const imgPath = path.join(process.cwd(), category.image_url);
+//       if (fs.existsSync(imgPath)) {
+//         fs.unlinkSync(imgPath);
+//       }
+//     }
+
+//     // 4️⃣ DELETE CATEGORY
+//     await Category.deleteOne({ _id: id });
+
+//     return true;
+//   }
+// }
+
+async delete(categoryId) {
+    // 🔒 1. BLOCK IF SUBCATEGORIES EXIST
+    const subCount = await Subcategory.countDocuments({
+      categoryId,
+    });
 
     if (subCount > 0) {
       throw new Error(
@@ -64,8 +95,10 @@ class CategoryService {
       );
     }
 
-    // 3️⃣ Check if products exist under this category
-    const productCount = await Product.countDocuments({ category_id: id });
+    // 🔒 2. BLOCK IF PRODUCTS EXIST
+    const productCount = await Product.countDocuments({
+      category: categoryId,
+    });
 
     if (productCount > 0) {
       throw new Error(
@@ -73,15 +106,24 @@ class CategoryService {
       );
     }
 
-    // 4️⃣ If image exists, remove it
-    if (category.image_url) {
-      const imgPath = path.join(process.cwd(), category.image_url);
-      if (fs.existsSync(imgPath)) fs.unlinkSync(imgPath);
+    // 🧹 3. DELETE CATEGORY (NO EXTRA CHECKS)
+    const category = await Category.findById(categoryId);
+
+    if (!category) {
+      // IMPORTANT: still allow idempotent delete
+      return true;
     }
 
-    // 5️⃣ Delete category
-    return await Category.findByIdAndDelete(id);
+    // 🖼️ Image cleanup (safe)
+    if (category.image_url) {
+      const imgPath = path.join(process.cwd(), category.image_url);
+      if (fs.existsSync(imgPath)) {
+        fs.unlinkSync(imgPath);
+      }
+    }
+
+    await Category.deleteOne({ _id: categoryId });
+    return true;
   }
 }
-
 export default new CategoryService();

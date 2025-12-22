@@ -76,6 +76,16 @@ const userSchema = new mongoose.Schema(
       default: true,
       required: true,
     },
+    isDeleted: {
+  type: Boolean,
+  default: false,
+  index: true,
+},
+
+deletedAt: {
+  type: Date,
+  default: null,
+},
   },
   {
     timestamps: true, // ✅ adds createdAt & updatedAt

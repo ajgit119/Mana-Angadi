@@ -1,6 +1,6 @@
 import multer from "multer";
 import path from "path";
-import fs from "fs";
+import * as fs from "fs";
 
 // Reusable Upload Middleware
 export const uploadTo = (folderName, prefix = "file") => {

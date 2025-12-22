@@ -1,5 +1,5 @@
 import Subcategory from "../models/subcategory.model.js";
-import fs from "fs";
+import * as fs from "fs";
 import path from "path";
 
 class SubcategoryService {

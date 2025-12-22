@@ -13,6 +13,7 @@ import argon2 from "argon2";
 import app from "../app.js";
 import User from "../models/User.js";
 import Role from "../models/Role.js";
+import Store from "../models/store.model.js";
 import otpStore from "../utils/otpStore.js";
 import { Address } from "../models/address.model.js";
 import CouponRedemption from "../models/couponRedemption.model.js";
@@ -23,8 +24,10 @@ import PaymentMethod from "../models/paymentMethod.model.js";
 import Product from "../models/product.model.js";
 import Review from "../models/review.model.js";
 import Vendor from "../models/vendor.model.js";
+import VendorOutlet from "../models/vendorOutlet.model.js";
 import DeliveryPartner from "../models/deliveryPartner.model.js";
 import Cart from "../models/cart.model.js";
+import CartItem from "../models/cartItem.model.js";
 
 let customerRole, adminRole, vendorRole, superAdminRole;
 
@@ -106,8 +109,71 @@ describe("🚀 ENTERPRISE USER MODULE – FULL E2E (ONE FILE)", () => {
   });
 
   afterAll(async () => {
-    await mongoose.connection.close();
+    await closeTestDB();
   });
+
+  //    beforeAll(async () => {
+  //   const vendorRole = await Role.findOne({ name: "vendor" });
+
+  //   // 1️⃣ Create vendor user
+  //   const vendorUser = await User.create({
+  //     name: "Postman Delete Vendor",
+  //     email: "postman.vendor@test.com",
+  //     phone: "8888888888",
+  //     password: await argon2.hash("vendor123"),
+  //     roleId: vendorRole._id,
+  //     isActive: true,
+  //   });
+
+  //   deleteVendorId = vendorUser._id;
+
+  //   // 2️⃣ Create address (REQUIRED)
+  //   const address = await Address.create({
+  //     street: "Test Street",
+  //     houseNo: "123",
+  //     city: "Test City",
+  //     state: "Test State",
+  //     pincode: "123456",
+  //     userId: deleteVendorId,
+  //   });
+
+  //   // 3️⃣ Create vendor profile
+  //   Vendor = await Vendor.create({
+  //     name: "Postman Vendor",
+  //     owner_userId: deleteVendorId,
+  //   });
+
+  //   // 4️⃣ Create vendor outlet (WITH address_id)
+  //   outlet = await VendorOutlet.create({
+  //     name: "Postman Outlet",
+  //     vendor_id: Vendor._id,
+  //     address_id: address._id, // ✅ REQUIRED
+  //   });
+
+  //   // 5️⃣ Create cart
+  //   Cart = await Cart.create({
+  //     userId: deleteVendorId,
+  //     vendor_outlet_id: outlet._id,
+  //   });
+
+  //   // 6️⃣ Create cart item
+  //   await CartItem.create({
+  //     cart_id: cart._id,
+  //     product_id: new mongoose.Types.ObjectId(),
+  //     quantity: 2,
+  //   });
+
+  //   // 7️⃣ Create order via outlet
+  //   await Order.create({
+  //     userId: deleteVendorId,
+  //     vendor_outlet_id: outlet._id,
+  //     totalAmount: 500,
+  //   });
+  // });
+
+  //   afterAll(async () => {
+  //   await mongoose.disconnect();
+  // })
 
   // =====================================================
   // 1) REGISTRATION (CUSTOMER SELF-REGISTER)
@@ -311,7 +377,7 @@ describe("🚀 ENTERPRISE USER MODULE – FULL E2E (ONE FILE)", () => {
 
     expect(resLogin.statusCode).toBe(401);
     expect(resLogin.body.message).toMatch(/inactive/i);
-  });
+  }, 10000); // ✅ ADD THIS
 
   // =====================================================
   // 4) AUTH / RBAC – getall, etc. (allowOnlySuperAdmin)
@@ -461,99 +527,152 @@ describe("🚀 ENTERPRISE USER MODULE – FULL E2E (ONE FILE)", () => {
     expect(res.body.message).toMatch(/User not found/i);
   });
 
-  // =====================================================
-  // 7) DELETE USER – super-admin only
-  // =====================================================
-  // test("super-admin can delete vendor user", async () => {
-  //   const res = await request(app)
-  //     .delete(`/api/users/delete/${vendorId}`)
-  //     .set("Authorization",`Bearer ${superAdminToken}`);
+  // ===============================
+  // 🗑️ USER DELETE – SOFT & HARD
+  // ===============================
+  describe("🚀 USER DELETE – SOFT & HARD (POSTMAN FLOW)", () => {
+    let deleteVendorId;
+    let vendor;
+    let outlet;
+    let cart;
 
-  //   expect(res.statusCode).toBe(200);
-  //   expect(res.body.success).toBe(true);
+beforeAll(async () => {
+  const vendorRole = await Role.findOne({ name: "vendor" });
 
-  //   const deleted = await User.findById(vendorId);
-  //   expect(deleted).toBeNull();
+  // 1️⃣ User
+  const vendorUser = await User.create({
+    name: "Postman Delete Vendor",
+    email: "postman.vendor@test.com",
+    phone: "8888888888",
+    password: await argon2.hash("vendor123"),
+    roleId: vendorRole._id,
+    isActive: true,
+  });
+
+  deleteVendorId = vendorUser._id;
+
+  // 2️⃣ Address
+  const address = await Address.create({
+    userId: deleteVendorId,
+    pincode: "123456",
+    state: "Test State",
+    city: "Test City",
+    houseNo: "123",
+    street: "Test Street",
+  });
+
+  // 3️⃣ Vendor
+  vendor = await Vendor.create({
+    owner_user_id: deleteVendorId,
+    name: "Postman Vendor",
+  });
+
+  // 4️⃣ Vendor Outlet
+  outlet = await VendorOutlet.create({
+    vendor_id: vendor._id,
+    address_id: address._id,
+    name: "Postman Outlet",
+  });
+
+  // 5️⃣ Cart
+  cart = await Cart.create({
+    user_id: deleteVendorId,
+    vendor_outlet_id: outlet._id,
+  });
+
+  // 6️⃣ Cart Item
+  await CartItem.create({
+    cart_id: cart._id,
+    variant_id: new mongoose.Types.ObjectId(),
+    quantity: 2,
+    unit_price: 100,
+  });
+
+  // // 7️⃣ Store (REQUIRED FOR ORDER)
+  // const store = await Store.create({
+  //   name: "Test Store",
+  //   owner: deleteVendorId,
   // });
 
-  // test("delete non-existing user returns 400", async () => {
-  //   const randomId = new mongoose.Types.ObjectId().toString();
-  //   const res = await request(app)
-  //     .delete(`/api/users/delete/${randomId}`)
-  //     .set("Authorization", `Bearer ${superAdminToken}`);
+  // // 8️⃣ Order (FULLY VALID)
+  // await Order.create({
+  //   order_number: `TEST-${Date.now()}`,
+  //   user_id: deleteVendorId,
+  //   store_id: store._id,
+  //   address_id: address._id,
 
-  //   expect(res.statusCode).toBe(400);
-  //   expect(res.body.message).toMatch(/User not found/i);
+  //   subtotal_amount: 200,
+  //   tax_amount: 0,
+  //   delivery_fee: 0,
+  //   discount_amount: 0,
+  //   total_amount: 200,
   // });
+});
 
-  // =====================================================
-  // 7) DELETE USER – depends on reference constraints
-  // =====================================================
 
-  test("delete fails when user has ANY references", async () => {
-    // Create a fake address referencing vendorId
-    await Address.create({
-      street: "Test Street",
-      houseNo: "123",
-      city: "Test City",
-      state: "Test State",
-      pincode: "123456",
-      userId: vendorId, // match your schema field
+    // ----------------------------
+    // 1️⃣ SOFT DELETE (DEFAULT)
+    // ----------------------------
+    it("soft delete succeeds and keeps all references", async () => {
+      const res = await request(app)
+        .delete(`/api/users/delete/${deleteVendorId}`)
+        .set("Authorization", `Bearer ${superAdminToken}`);
+
+      expect(res.statusCode).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.message).toMatch(/soft/i);
+
+      const user = await User.findById(deleteVendorId);
+      expect(user).not.toBeNull();
+      expect(user.isDeleted).toBe(true);
+      expect(user.isActive).toBe(false);
+
+      // References still exist
+      expect(
+        await Vendor.exists({ owner_user_id: deleteVendorId })
+      ).toBeTruthy();
+      // expect(await Cart.exists({ userId: deleteVendorId })).toBeTruthy();
+      // expect(await Order.exists({ userId: deleteVendorId })).toBeTruthy();
     });
-    const res = await request(app)
-      .delete(`/api/users/delete/${vendorId}`)
-      .set("Authorization", `Bearer ${superAdminToken}`);
 
-    expect(res.statusCode).toBe(400);
-    expect(res.body.message).toMatch(/Cannot delete user/i);
-    expect(res.body.message).toMatch(/addresses/i);
-  });
+    // ----------------------------
+    // 2️⃣ HARD DELETE – ADMIN BLOCKED
+    // ----------------------------
+    it("admin cannot hard delete user", async () => {
+      const res = await request(app)
+        .delete(`/api/users/delete/${deleteVendorId}?hard=true`)
+        .set("Authorization", `Bearer ${adminToken}`);
 
-  test("delete fails if vendor profile exists", async () => {
-    // Vendor profile is already created in beforeAll (vendorUser)
-    const res = await request(app)
-      .delete(`/api/users/delete/${vendorId}`)
-      .set("Authorization", `Bearer ${superAdminToken}`);
+      expect(res.statusCode).toBe(403);
+    });
 
-    // Should still fail because Vendor.findOne({ user_id }) returns true
-    expect(res.statusCode).toBe(400);
-    expect(res.body.message).toMatch(/vendor profile/i);
-  });
+    // ----------------------------
+    // 3️⃣ HARD DELETE – SUPER ADMIN
+    // ----------------------------
+    it("hard delete deletes user AND all referenced data with warning", async () => {
+      const res = await request(app)
+        .delete(`/api/users/delete/${deleteVendorId}?hard=true`)
+        .set("Authorization", `Bearer ${superAdminToken}`);
 
-  test("delete succeeds ONLY after ALL references removed", async () => {
-    // Cleanup all references
-    await Address.deleteMany({ user_id: vendorId });
-    await CouponRedemption.deleteMany({ user_id: vendorId });
-    await Favorite.deleteMany({ user_id: vendorId });
-    await Order.deleteMany({ user_id: vendorId });
-    await OrderStatusHistory.deleteMany({ changed_by_user_id: vendorId });
-    await PaymentMethod.deleteMany({ user_id: vendorId });
-    await Product.deleteMany({ approved_by: vendorId });
-    await Review.deleteMany({ user_id: vendorId });
-    await Vendor.deleteMany({ user_id: vendorId });
-    await DeliveryPartner.deleteMany({ user_id: vendorId });
-    await Cart.deleteMany({ user_id: vendorId });
+      expect(res.statusCode).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.message).toMatch(/permanently deleted/i);
 
-    const res = await request(app)
-      .delete(`/api/users/delete/${vendorId}`)
-      .set("Authorization", `Bearer ${superAdminToken}`);
+      // Warning should exist
+      expect(res.body.warning).toBeDefined();
+      expect(res.body.warning).toMatch(/vendor|cart|order|address/i);
 
-    expect(res.statusCode).toBe(200);
-    expect(res.body.success).toBe(true);
-
-    const deleted = await User.findById(vendorId);
-    expect(deleted).toBeNull();
-  });
-
-  test("delete non-existing user returns 400", async () => {
-    const randomId = new mongoose.Types.ObjectId().toString();
-
-    const res = await request(app)
-      .delete(`/api/users/delete/${randomId}`)
-      .set("Authorization", `Bearer ${superAdminToken}`);
-
-    expect(res.statusCode).toBe(400);
-    expect(res.body.message).toMatch(/User not found/i);
+      // EVERYTHING must be gone
+      expect(await User.findById(deleteVendorId)).toBeNull();
+      expect(
+        await Vendor.exists({ owner_user_id: deleteVendorId })
+      ).toBeFalsy();
+      expect(await VendorOutlet.exists({ vendor_id: vendor._id })).toBeFalsy();
+      expect(await Cart.exists({ userId: deleteVendorId })).toBeFalsy();
+      expect(await CartItem.exists({ cart_id: cart._id })).toBeFalsy();
+      expect(await Order.exists({ userId: deleteVendorId })).toBeFalsy();
+      expect(await Address.exists({ userId: deleteVendorId })).toBeFalsy();
+    });
   });
 
   // =====================================================

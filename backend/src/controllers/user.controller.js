@@ -14,7 +14,6 @@ import {
   forgetPasswordService,
 } from "../services/user.service.js";
 
-
 // export const registerUser = async (req, res) => {
 //   try {
 //     const profileImage = req.file ? req.file.path : null;
@@ -209,22 +208,50 @@ export const updateUser = async (req, res) => {
   }
 };
 
+// export const deleteUser = async (req, res) => {
+//   try {
+//     const hard = req.query.hard === "true";
+
+//     const result = await deleteUserService(req.params.id, { hard });
+
+//     return res.status(200).json({
+//       success: true,
+//       message:
+//         result.mode === "hard"
+//           ? "User and all related data permanently deleted"
+//           : "User soft-deleted successfully",
+//       warning: result.warning,
+//     });
+//   } catch (error) {
+//   const status = error.statusCode || 500;
+
+//   return res.status(status).json({
+//     success: false,
+//     message: error.message,
+//   });
+// }
+// };
 export const deleteUser = async (req, res) => {
   try {
-    await deleteUserService(req.params.id);
+    const hard = req.query.hard === "true";
+
+    const result = await deleteUserService(req.params.id, { hard });
 
     return res.status(200).json({
       success: true,
-      message: "User deleted successfully",
+      message:
+        result.mode === "hard"
+          ? "User and all related data permanently deleted"
+          : "User soft-deleted successfully",
+      warning: result.warning,
     });
   } catch (error) {
-    return res.status(400).json({
+    return res.status(error.statusCode || 500).json({
       success: false,
       message: error.message,
     });
   }
 };
-
 export const changePassword = async (req, res) => {
   try {
     const { email, newPassword } = req.body;

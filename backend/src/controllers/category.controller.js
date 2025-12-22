@@ -15,9 +15,11 @@ class CategoryController {
       }
 
       if (payload.name.length < 3) {
-        return res.status(400).json({ error: "Category name must be at least 3 characters long" });
+        return res
+          .status(400)
+          .json({ error: "Category name must be at least 3 characters long" });
       }
-           // ⭐ Duplicate name check
+      // ⭐ Duplicate name check
       const exists = await Category.findOne({ name: payload.name.trim() });
       if (exists) {
         return res.status(400).json({ error: "Category name already exists" });
@@ -29,7 +31,6 @@ class CategoryController {
 
       const category = await CategoryService.create(payload);
       res.status(201).json(category);
-
     } catch (err) {
       res.status(400).json({ error: err.message });
     }
@@ -39,16 +40,24 @@ class CategoryController {
   // GET ALL CATEGORIES
   // -----------------------------
   async getAll(req, res) {
-    const categories = await CategoryService.findAll();
-    res.json(categories);
+    try {
+      const categories = await CategoryService.findAll();
+      res.status(200).json(categories);
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
   }
 
   // -----------------------------
   // GET CATEGORY BY ID
   // -----------------------------
   async getOne(req, res) {
-    const category = await CategoryService.findById(req.params.id);
-    res.json(category);
+    try {
+      const category = await CategoryService.findById(req.params.id);
+      res.json(category);
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
   }
 
   // -----------------------------
@@ -75,7 +84,7 @@ class CategoryController {
   //       if (exists) {
   //         return res.status(400).json({ error: "Category name already exists" });
   //       }
-      
+
   //     // ⭐ If file uploaded → update image_url
   //     if (req.file) {
   //       payload.image_url = `/uploads/category-images/${req.file.filename}`;
@@ -102,17 +111,21 @@ class CategoryController {
         }
 
         if (payload.name.length < 3) {
-          return res.status(400).json({ error: "Name must be at least 3 characters long" });
+          return res
+            .status(400)
+            .json({ error: "Name must be at least 3 characters long" });
         }
 
         // ⭐ Duplicate name check (exclude current ID)
         const exists = await Category.findOne({
           name: payload.name.trim(),
-          _id: { $ne: id }
+          _id: { $ne: id },
         });
 
         if (exists) {
-          return res.status(400).json({ error: "Category name already exists" });
+          return res
+            .status(400)
+            .json({ error: "Category name already exists" });
         }
       }
 
@@ -131,19 +144,28 @@ class CategoryController {
       const updated = await CategoryService.update(id, payload, newImagePath);
 
       return res.json(updated);
-
     } catch (err) {
       return res.status(400).json({ error: err.message });
     }
   }
 
-
   // -----------------------------
   // DELETE CATEGORY
   // -----------------------------
   async delete(req, res) {
-    await CategoryService.delete(req.params.id);
-    res.json({ message: "Category deleted successfully" });
+    try {
+      await CategoryService.delete(req.params.id);
+
+      return res.status(200).json({
+        success: true,
+        message: "Category deleted successfully",
+      });
+    } catch (error) {
+      return res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+    }
   }
 }
 
